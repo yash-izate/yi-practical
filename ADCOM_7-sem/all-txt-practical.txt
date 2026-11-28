@@ -1,0 +1,186 @@
+1.am modulation
+Fs = 10000;          % Sampling frequency (Hz)
+t = 0:1/Fs:0.01;     % Time vector (10 ms)
+
+fm = 500;            % Message frequency (Hz)
+fc = 2500;           % Carrier frequency (Hz)
+Am = 1;              % Message amplitude
+Ac = 2;              % Carrier amplitude
+ka = 0.8;            % Modulation index (0 < ka < 1 for no overmodulation)
+
+m = Am * cos(2*pi*fm*t);          % Message signal
+s_am = (Ac + ka*m) .* cos(2*pi*fc*t); % AM signal
+
+figure;
+subplot(2,1,1);
+plot(t*1000, m);
+title('Message Signal');
+xlabel('Time (ms)'); ylabel('Amplitude'); grid on;
+
+subplot(2,1,2);
+plot(t*1000, s_am);
+title('Amplitude Modulated (AM) Signal');
+xlabel('Time (ms)'); ylabel('Amplitude'); grid on;
+
+2.fm demodulation
+Fs = 10000;          % Sampling frequency (Hz)
+t = 0:1/Fs:0.01;     % Time vector (10 ms)
+
+fm = 500;            % Message frequency (Hz)
+fc = 2500;           % Carrier frequency (Hz)
+Am = 1;              % Message amplitude
+Ac = 2;              % Carrier amplitude
+ka = 0.8;            % Modulation index (0 < ka < 1 for no overmodulation)
+
+m = Am * cos(2*pi*fm*t);          % Message signal
+s_am = (Ac + ka*m) .* cos(2*pi*fc*t); % AM signal
+
+figure;
+subplot(2,1,1);
+plot(t*1000, m);
+title('Message Signal');
+xlabel('Time (ms)'); ylabel('Amplitude'); grid on;
+
+subplot(2,1,2);
+plot(t*1000, s_am);
+title('Amplitude Modulated (AM) Signal');
+xlabel('Time (ms)'); ylabel('Amplitude'); grid on;
+
+3.AM DEMODULATION
+Fs = 10000;
+ac = 1;
+am = 1;
+fm = 35;
+fc = 500;
+t = (0:0.1*Fs)/Fs;
+M = cos(2*pi*fm*t);   % Modulating signal
+N = cos(2*pi*fc*t);   % Carrier signal
+m = am/ac;
+O = ac*(1 + m*M).*N;
+subplot(2,2,1)
+plot(t, M)
+title('Baseband signal')
+subplot(2,2,2)
+plot(t, N)
+title('Carrier signal')
+subplot(2,2,3)
+plot(t, O);
+title('Modulated Carrier')
+d = demod(O, fc, Fs, 'am');
+subplot(2,2,4)
+plot(t, d);
+title('Demodulated signal')
+
+4.fm modulation
+Vc = input('enter the carrier signal peak: ');
+f2 = input('enter the carrier signal frequency: ');
+Vm = input('enter the baseband signal peak: ');
+f1 = input('enter the baseband signal frequency: ');
+fs = input('enter the sampling frequency: ');
+t = 0:0.001:1;
+fd = 75000
+M = cos(2*pi*f1*t);
+N = cos(2*pi*f2*t);
+m = fd/f1;
+O = Vc*cos(N+m*M);
+
+subplot(3,1,1)
+
+plot(t,M)
+title('Baseband signal')
+subplot(3,1,2)
+plot(t,N)
+title('Carrier signal')
+subplot(3,1,3)
+plot(t,O);
+title('Modulated Carrier')
+
+5.pcm 8 bit quantization
+t = 0:0.001:1;
+x = sin(2*pi*5*t);   % Original signal
+
+% 8-bit quantization
+N = 8;
+L = 2^N;
+xq = round((x+1)*(L-1)/2);
+xr = (xq*2/(L-1))-1;   % Reconstructed signal
+
+figure;
+
+subplot(3,1,1);
+plot(t,x);
+title('Original Signal');
+grid on;
+
+subplot(3,1,2);
+stairs(t,xq);
+title('8-bit Quantized Signal');
+grid on;
+
+subplot(3,1,3);
+plot(t,xr);
+title('Reconstructed Signal');
+grid on;
+
+6.pcm 3 bit quantization
+% PULSE CODE MODULATION
+
+t=0:0.001:10;
+x=sin(2*pi*t);
+subplot(3,1,1);
+plot(t,x);
+xlabel('time');
+ylabel('amplitude');
+title('Message Signal');
+y = uencode(x,3);
+z = udecode(y,3);
+subplot(3,1,2);
+plot(y,'red');
+xlabel('time');
+ylabel('amplitude');
+title('PCM Output');
+subplot(3,1,3);
+plot(z,'blue');
+xlabel('time');
+ylabel('amplitude');
+title('Recovered Signal');
+
+7.pam
+function y = pam_hw_step(sym_in, M)
+%#codegen
+% Scalar hardware-friendly M-PAM mapper for even M (e.g., M = 2, 4, 8)
+idx = int32(sym_in);
+m_int = int32(M);
+y = int16(2 * idx - (m_int - 1));
+end
+
+8.pwm
+a = arduino();                  % Connect to board (or specify port/board, e.g., arduino('COM3', 'Uno'))
+writePWMDutyCycle(a, 'D3', 0.5); % 50% duty cycle on pin D3
+pause(5);
+writePWMDutyCycle(a, 'D3', 0);   % Turn off (0% duty cycle)
+clear a;                        % Release hardware connection
+
+9.ppm
+fs = 50000;            % Sampling frequency (Hz)
+t = 0:1/fs:0.1-1/fs;   % Time vector (0.1 s)
+fm = 50;               % Message frequency (Hz)
+fc = 1000;             % Frame/carrier frequency (Hz)
+
+% Normalized message in [0, 1]
+msg = 0.5 * (1 + sin(2*pi*fm*t));
+
+% Sawtooth wave in [0, 1] for each frame
+saw = mod(fc * t, 1);
+
+% Detect where sawtooth crosses message to set pulse position
+crossings = diff(saw >= msg) == 1;
+pulse_len = max(1, round(0.1 * (fs / fc))); % 10% frame width
+ppm = zeros(size(t));
+
+idx = find(crossings);
+for k = 1:length(idx)
+    i1 = idx(k);
+    i2 = min(length(t), i1 + pulse_len - 1);
+    ppm(i1:i2) = 1;
+end
